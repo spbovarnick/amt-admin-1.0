@@ -1,4 +1,5 @@
 class Api::V1::ArchiveItemsController < ApplicationController
+  skip_before_action :authenticate_user!
   include ActiveStorage::SetCurrent
   include Rails.application.routes.url_helpers
   def index

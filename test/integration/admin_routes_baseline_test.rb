@@ -20,12 +20,16 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
 
   # [verb, path, params, model whose count changes, delta]: a signed-in admin's write lands, then redirects.
   SIGNED_IN_WRITES = [
-    [:post, "/archive_items", { archive_item: { title: "New", medium: "photo", collection_list: "Existing" } }, ArchiveItem, 1],
-    [:patch, "/archive_items/%{item}", { archive_item: { title: "Renamed", collection_list: "Existing" } }, ArchiveItem, 0],
+    [:post, "/archive_items",
+     { archive_item: { title: "New", medium: "photo", collection_list: "Existing" } }, ArchiveItem, 1],
+    [:patch, "/archive_items/%{item}",
+     { archive_item: { title: "Renamed", collection_list: "Existing" } }, ArchiveItem, 0],
     [:delete, "/archive_items/%{item}", nil, ArchiveItem, -1],
     [:post, "/archive_items/export_to_csv", nil, ArchiveItem, 0],
-    [:delete, "/archive_items/%{item}/delete_content_file", { content_file_id: :content_file }, ActiveStorage::Attachment, -1],
-    [:delete, "/archive_items/%{item}/delete_medium_photo", { medium_photo_id: :medium_photo }, ActiveStorage::Attachment, -1],
+    [:delete, "/archive_items/%{item}/delete_content_file",
+     { content_file_id: :content_file }, ActiveStorage::Attachment, -1],
+    [:delete, "/archive_items/%{item}/delete_medium_photo",
+     { medium_photo_id: :medium_photo }, ActiveStorage::Attachment, -1],
     [:delete, "/archive_items/%{item}/delete_all_content_files", nil, ActiveStorage::Attachment, -1],
     *RESOURCES.flat_map do |plural, key|
       model = plural.to_s.classify.constantize

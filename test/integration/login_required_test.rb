@@ -14,7 +14,8 @@ class LoginRequiredTest < ActionDispatch::IntegrationTest
     [:get, "/collections/find_by_name", { name: "Existing" }],
     [:get, "/users/sign_up"],
     [:get, "/users/cancel"],
-    [:post, "/users", { user: { email: "new@example.test", password: "password1", password_confirmation: "password1" } }],
+    [:post, "/users",
+     { user: { email: "new@example.test", password: "password1", password_confirmation: "password1" } }],
     *RESOURCES.flat_map do |plural, key|
       [[:post, "/#{plural}", { key => { name: "New" } }], [:get, "/#{plural}/%{#{key}}"]]
     end

@@ -17,6 +17,25 @@ end
 class ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
+  SIGN_IN = "http://www.example.com/users/sign_in".freeze
+  RESOURCES = { collections: :collection, archive_tags: :archive_tag, locations: :location,
+                people: :person, comm_groups: :comm_group }.freeze
+
+  def record_counts(*extra)
+    [User, Collection, ArchiveTag, Location, Person, CommGroup, ArchiveItem, *extra].map(&:count)
+  end
+
+  def form_direct_upload_url
+    get edit_archive_item_path(@item)
+    response.body[/data-direct-upload-url="([^"]+)"/, 1]
+  end
+
+  def direct_upload(url: rails_direct_uploads_path, headers: {})
+    post url, headers: headers, as: :json,
+              params: { blob: { filename: "a.txt", byte_size: 5,
+                                checksum: Digest::MD5.base64digest("hello"), content_type: "text/plain" } }
+  end
+
   # Builds one of each admin record and returns their ids, for "%{item}"-style path templates.
   def create_admin_records
     @admin = User.create!(email: "admin@example.test", password: "password1", admin: true)

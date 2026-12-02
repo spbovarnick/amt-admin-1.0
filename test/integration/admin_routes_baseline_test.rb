@@ -1,12 +1,8 @@
 require "test_helper"
 
-# Pins behavior that must survive the login-by-default change (AMT-2).
+# Admin behavior that must not change when login rules change.
 class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
-
-  SIGN_IN = "http://www.example.com/users/sign_in".freeze
-  RESOURCES = { collections: :collection, archive_tags: :archive_tag, locations: :location,
-                people: :person, comm_groups: :comm_group }.freeze
 
   # [verb, path, params]: a signed-in admin gets a 200.
   SIGNED_IN_PAGES = [
@@ -39,7 +35,7 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
     end
   ].freeze
 
-  # Actions that already required a login before AMT-2.
+  # Signed out, these redirect to sign in and change nothing.
   SIGNED_OUT_ALREADY_PROTECTED = [
     [:get, "/"], [:get, "/users"], [:get, "/some/unknown/path"],
     [:get, "/archive_items"], [:get, "/archive_items/new"], [:get, "/archive_items/%{item}/edit"],
@@ -82,10 +78,6 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
     send(verb, format(path, @ids), params: params)
   end
 
-  def record_counts
-    [User, Collection, ArchiveTag, Location, Person, CommGroup, ArchiveItem, ActiveStorage::Attachment].map(&:count)
-  end
-
   SIGNED_IN_PAGES.each do |verb, path, params|
     test "signed in #{verb.upcase} #{path} responds 200" do
       sign_in @admin
@@ -113,12 +105,12 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
   SIGNED_OUT_ALREADY_PROTECTED.each do |verb, path, params|
     test "signed out #{verb.upcase} #{path} redirects to sign in" do
       attach_files
-      before = record_counts
+      before = record_counts(ActiveStorage::Attachment)
 
       request_as(verb, path, params)
 
       assert_redirected_to SIGN_IN
-      assert_equal before, record_counts
+      assert_equal before, record_counts(ActiveStorage::Attachment)
     end
   end
 
@@ -130,12 +122,10 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
 
   test "signed in direct upload through the item form's upload URL creates a blob" do
     sign_in @admin
-    get edit_archive_item_path(@item)
-    url = response.body[/data-direct-upload-url="([^"]+)"/, 1]
+    url = form_direct_upload_url
 
     assert_difference -> { ActiveStorage::Blob.count }, 1 do
-      post url, as: :json, params: { blob: { filename: "a.txt", byte_size: 5,
-                                             checksum: Digest::MD5.base64digest("hello"), content_type: "text/plain" } }
+      direct_upload(url: url)
     end
     assert_response :success
     assert response.parsed_body.dig("direct_upload", "url").present?

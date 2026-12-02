@@ -1,13 +1,8 @@
 require "test_helper"
 
-# Actions that were reachable signed out before AMT-2. Behavior that must not change lives in
-# admin_routes_baseline_test.rb.
+# Admin actions that must require a login.
 class LoginRequiredTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
-
-  SIGN_IN = "http://www.example.com/users/sign_in".freeze
-  RESOURCES = { collections: :collection, archive_tags: :archive_tag, locations: :location,
-                people: :person, comm_groups: :comm_group }.freeze
 
   # [verb, path, params]
   PREVIOUSLY_OPEN = [
@@ -27,24 +22,14 @@ class LoginRequiredTest < ActionDispatch::IntegrationTest
 
   setup { @ids = create_admin_records }
 
-  def record_counts
-    [User, Collection, ArchiveTag, Location, Person, CommGroup, ArchiveItem, ActiveStorage::Blob].map(&:count)
-  end
-
-  def direct_upload(url: rails_direct_uploads_path, headers: {})
-    post url, headers: headers, as: :json,
-              params: { blob: { filename: "a.txt", byte_size: 5,
-                                checksum: Digest::MD5.base64digest("hello"), content_type: "text/plain" } }
-  end
-
   PREVIOUSLY_OPEN.each do |verb, path, params|
     test "signed out #{verb.upcase} #{path} now redirects to sign in" do
-      before = record_counts
+      before = record_counts(ActiveStorage::Blob)
 
       assert_no_enqueued_jobs { send(verb, format(path, @ids), params: params) }
 
       assert_redirected_to SIGN_IN
-      assert_equal before, record_counts
+      assert_equal before, record_counts(ActiveStorage::Blob)
     end
   end
 
@@ -64,8 +49,7 @@ class LoginRequiredTest < ActionDispatch::IntegrationTest
 
   test "the form's direct upload URL routes to the login-checked controller" do
     sign_in @admin
-    get edit_archive_item_path(@item)
-    url = response.body[/data-direct-upload-url="([^"]+)"/, 1]
+    url = form_direct_upload_url
 
     assert_recognizes({ controller: "direct_uploads", action: "create" }, { path: url, method: :post })
   end

@@ -1,6 +1,5 @@
 class LocationsController < ApplicationController
   layout 'admin'
-  before_action :authenticate_user!, only: [:new, :edit, :update, :destroy, :index]
   before_action :set_location, only: %i[ show edit update destroy ]
 
   # GET /locations or /locations.json

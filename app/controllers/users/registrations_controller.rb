@@ -4,6 +4,8 @@ class Users::RegistrationsController < Devise::RegistrationsController
   layout 'admin'
   # before_action :configure_sign_up_params, only: [:create]
   # before_action :configure_account_update_params, only: [:update]
+  # Devise ignores authenticate_user! inside its own controllers unless forced.
+  before_action -> { authenticate_user!(force: true) }
   before_action :authorize_global_admin
   before_action :configure_sign_up_params, only: [:new, :create]
   before_action :configure_account_update_params, only: [:new, :create, :edit, :update]

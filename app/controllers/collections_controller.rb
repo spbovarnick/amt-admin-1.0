@@ -1,6 +1,5 @@
 class CollectionsController < ApplicationController
   layout 'admin'
-  before_action :authenticate_user!, only: [:new, :edit, :update, :destroy, :index]
   before_action :set_collection, only: %i[ show edit update destroy ]
   PAGE_ITEMS = 25
 

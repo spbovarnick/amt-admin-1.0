@@ -37,6 +37,9 @@ Rails.application.routes.draw do
   devise_for :users, :controllers => { :registrations => 'users/registrations', :sessions => 'users/sessions' }
   resources :users, only: [:index]
 
+  # Drawn before Active Storage's engine routes, so this wins over its unauthenticated controller.
+  post '/rails/active_storage/direct_uploads', to: 'direct_uploads#create'
+
   namespace :api do
     namespace :v1 do
       get 'archive_items/search'

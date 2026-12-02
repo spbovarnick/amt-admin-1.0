@@ -4,7 +4,6 @@ require "prawn/measurement_extensions"
 
 class ArchiveItemsController < ApplicationController
   layout 'admin'
-  before_action :authenticate_user!, only: [:new, :edit, :update, :destroy, :index,  :sync_search_strings, :delete_all_content_files, :delete_content_file, :delete_medium_photo, :delete_poster_image, :update_content_files_order, :update_medium_photos_order]
   before_action :store_return_to_session, only: [:new, :edit]
   # before_action :persist_sort_and_page_items, only: :index
 

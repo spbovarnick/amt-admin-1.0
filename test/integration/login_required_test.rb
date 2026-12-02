@@ -5,7 +5,7 @@ class LoginRequiredTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   # [verb, path, params]
-  PREVIOUSLY_OPEN = [
+  LOGIN_REQUIRED = [
     [:post, "/archive_items", { archive_item: { title: "New", medium: "photo", collection_list: "Existing" } }],
     [:get, "/archive_items/%{item}"],
     [:get, "/archive_items/%{item}/copy"],
@@ -14,6 +14,9 @@ class LoginRequiredTest < ActionDispatch::IntegrationTest
     [:get, "/collections/find_by_name", { name: "Existing" }],
     [:get, "/users/sign_up"],
     [:get, "/users/cancel"],
+    [:get, "/users/edit"],
+    [:put, "/users", { user: { email: "changed@example.test" } }],
+    [:delete, "/users"],
     [:post, "/users",
      { user: { email: "new@example.test", password: "password1", password_confirmation: "password1" } }],
     *RESOURCES.flat_map do |plural, key|
@@ -23,7 +26,7 @@ class LoginRequiredTest < ActionDispatch::IntegrationTest
 
   setup { @ids = create_admin_records }
 
-  PREVIOUSLY_OPEN.each do |verb, path, params|
+  LOGIN_REQUIRED.each do |verb, path, params|
     test "signed out #{verb.upcase} #{path} now redirects to sign in" do
       before = record_counts(ActiveStorage::Blob)
 
@@ -40,17 +43,20 @@ class LoginRequiredTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  test "signed out direct upload gets 401 and creates no blob" do
-    assert_no_difference -> { ActiveStorage::Blob.count } do
-      direct_upload(headers: { "X-Requested-With" => "XMLHttpRequest" })
-    end
+  # The browser's upload script sends X-Requested-With; a scripted request might not.
+  [{ "X-Requested-With" => "XMLHttpRequest" }, {}].each do |headers|
+    test "signed out direct upload with headers #{headers} gets 401 and creates no blob" do
+      assert_no_difference -> { ActiveStorage::Blob.count } do
+        direct_upload(headers: headers)
+      end
 
-    assert_response :unauthorized
+      assert_response :unauthorized
+    end
   end
 
   test "the form's direct upload URL routes to the login-checked controller" do
     sign_in @admin
-    url = form_direct_upload_url
+    url = form_direct_upload_url(@item)
 
     assert_recognizes({ controller: "direct_uploads", action: "create" }, { path: url, method: :post })
   end

@@ -12,6 +12,7 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
     [:patch, "/archive_items/%{item}/update_content_files_order", { order: [] }],
     [:patch, "/archive_items/%{item}/update_medium_photos_order", { order: [] }],
     [:get, "/collections/find_by_name", { name: "Existing" }],
+    [:get, "/users/sign_up"],
     *RESOURCES.flat_map do |plural, key|
       [[:get, "/#{plural}"], [:get, "/#{plural}/new"], [:get, "/#{plural}/%{#{key}}/edit"]]
     end,
@@ -31,6 +32,10 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
     [:delete, "/archive_items/%{item}/delete_medium_photo",
      { medium_photo_id: :medium_photo }, ActiveStorage::Attachment, -1],
     [:delete, "/archive_items/%{item}/delete_all_content_files", nil, ActiveStorage::Attachment, -1],
+    [:delete, "/archive_items/%{item}/delete_poster_image",
+     { poster_image_id: :poster_image }, ActiveStorage::Attachment, -1],
+    [:post, "/users",
+     { user: { email: "new@example.test", password: "password1", password_confirmation: "password1" } }, User, 1],
     *RESOURCES.flat_map do |plural, key|
       model = plural.to_s.classify.constantize
       [[:post, "/#{plural}", { key => { name: "New" } }, model, 1],
@@ -40,7 +45,7 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
   ].freeze
 
   # Signed out, these redirect to sign in and change nothing.
-  SIGNED_OUT_ALREADY_PROTECTED = [
+  SIGNED_OUT_REDIRECTS = [
     [:get, "/"], [:get, "/users"], [:get, "/some/unknown/path"],
     [:get, "/archive_items"], [:get, "/archive_items/new"], [:get, "/archive_items/%{item}/edit"],
     [:patch, "/archive_items/%{item}", { archive_item: { title: "Hacked" } }],
@@ -73,11 +78,13 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
   def attach_files
     @item.content_files.attach(io: StringIO.new("doc"), filename: "doc.txt")
     @item.medium_photos.attach(io: StringIO.new("img"), filename: "img.txt")
+    @item.poster_image.attach(io: StringIO.new("poster"), filename: "poster.txt")
   end
 
   # Placeholder symbols in params (e.g. :content_file) become the matching attachment id.
   def request_as(verb, path, params)
-    attachment_ids = { content_file: @item.content_files.first.id, medium_photo: @item.medium_photos.first.id }
+    attachment_ids = { content_file: @item.content_files.first.id, medium_photo: @item.medium_photos.first.id,
+                       poster_image: @item.poster_image.attachment&.id }
     params = params&.transform_values { |v| attachment_ids.fetch(v, v) }
     send(verb, format(path, @ids), params: params)
   end
@@ -106,7 +113,7 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
     end
   end
 
-  SIGNED_OUT_ALREADY_PROTECTED.each do |verb, path, params|
+  SIGNED_OUT_REDIRECTS.each do |verb, path, params|
     test "signed out #{verb.upcase} #{path} redirects to sign in" do
       attach_files
       before = record_counts(ActiveStorage::Attachment)
@@ -126,7 +133,7 @@ class AdminRoutesBaselineTest < ActionDispatch::IntegrationTest
 
   test "signed in direct upload through the item form's upload URL creates a blob" do
     sign_in @admin
-    url = form_direct_upload_url
+    url = form_direct_upload_url(@item)
 
     assert_difference -> { ActiveStorage::Blob.count }, 1 do
       direct_upload(url: url)

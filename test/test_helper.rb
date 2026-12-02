@@ -25,8 +25,8 @@ class ActionDispatch::IntegrationTest
     [User, Collection, ArchiveTag, Location, Person, CommGroup, ArchiveItem, *extra].map(&:count)
   end
 
-  def form_direct_upload_url
-    get edit_archive_item_path(@item)
+  def form_direct_upload_url(item)
+    get edit_archive_item_path(item)
     response.body[/data-direct-upload-url="([^"]+)"/, 1]
   end
 

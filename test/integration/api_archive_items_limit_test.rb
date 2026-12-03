@@ -2,12 +2,12 @@ require "test_helper"
 
 class ApiArchiveItemsLimitTest < ActionDispatch::IntegrationTest
   MAX = Api::V1::ArchiveItemsController::MAX_LIMIT
-  TOTAL = MAX + 1
+  ITEMS_IN_DB = MAX + 1
   QUERY = "Limit test band"
 
   setup do
     now = Time.current
-    ArchiveItem.insert_all!(Array.new(TOTAL) do |i|
+    ArchiveItem.insert_all!(Array.new(ITEMS_IN_DB) do |i|
       { title: "Item #{i}", medium: "photo", search_comm_groups: QUERY, created_at: now, updated_at: now }
     end)
   end
@@ -54,10 +54,10 @@ class ApiArchiveItemsLimitTest < ActionDispatch::IntegrationTest
 
   test "page counts still report every match" do
     get "/api/v1/archive_items/page_count"
-    assert_equal TOTAL, response.parsed_body
+    assert_equal ITEMS_IN_DB, response.parsed_body
 
     get "/api/v1/archive_items/search_page_count", params: { q: QUERY }
-    assert_equal TOTAL, response.parsed_body
+    assert_equal ITEMS_IN_DB, response.parsed_body
   end
 
   test "draft items are not counted toward the cap" do

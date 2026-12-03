@@ -1,6 +1,11 @@
 class Api::V1::ArchiveItemsController < ApplicationController
   include ActiveStorage::SetCurrent
   include Rails.application.routes.url_helpers
+
+  # The public site asks for 21 items at a time. Without a cap, one request with no
+  # `limit` loads every published item and ran a web dyno out of memory (2026-12-02).
+  MAX_LIMIT = 100
+
   def index
     archive_items = base_scope
     archive_items = filter_tags(archive_items)
@@ -66,7 +71,7 @@ class Api::V1::ArchiveItemsController < ApplicationController
 
   def search_page_count
     archive_items = search_scope
-    archive_items = filter_medium_and_year(archive_items)
+    archive_items = filter_medium_and_year(archive_items, paginate: false)
 
     render json: archive_items.count
   end
@@ -118,7 +123,13 @@ class Api::V1::ArchiveItemsController < ApplicationController
       scope = scope.where(medium: media)
     end
 
-    paginate ? scope.offset(params[:offset]).limit(params[:limit]) : scope
+    paginate ? scope.offset(params[:offset]).limit(page_limit) : scope
+  end
+
+  # Missing, zero, negative or non-numeric limits fall back to the cap instead of "no limit".
+  def page_limit
+    requested = params[:limit].to_s.to_i
+    requested.positive? ? [requested, MAX_LIMIT].min : MAX_LIMIT
   end
 
   def search_scope

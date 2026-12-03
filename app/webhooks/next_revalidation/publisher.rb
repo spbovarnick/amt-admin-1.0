@@ -4,7 +4,9 @@ require "json"
 
 module NextRevalidation
   class Publisher
-    TIMEOUT_SECONDS = 5
+    # Vercel replied in 3.2 s at most in production (AppSignal, Nov 2026). Ruby's default is 60 s per step,
+    # long enough to tie up a worker slot. Each step (connect, send, read) gets its own 10 s.
+    TIMEOUT_SECONDS = 10
 
     def self.call(tags: [], paths: [])
       new(tags: tags, paths: paths).call

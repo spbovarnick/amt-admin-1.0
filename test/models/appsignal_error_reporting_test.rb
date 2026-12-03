@@ -3,7 +3,7 @@ require "minitest/mock"
 
 class AppsignalErrorReportingTest < ActiveSupport::TestCase
   class FailingHttp
-    attr_accessor :use_ssl
+    attr_accessor :use_ssl, :open_timeout, :read_timeout, :write_timeout
 
     def request(*)
       raise Errno::ECONNREFUSED

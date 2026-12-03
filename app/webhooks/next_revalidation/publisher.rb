@@ -4,6 +4,8 @@ require "json"
 
 module NextRevalidation
   class Publisher
+    TIMEOUT_SECONDS = 5
+
     def self.call(tags: [], paths: [])
       new(tags: tags, paths: paths).call
     end
@@ -25,6 +27,9 @@ module NextRevalidation
 
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = (uri.scheme == "https")
+      http.open_timeout = TIMEOUT_SECONDS
+      http.read_timeout = TIMEOUT_SECONDS
+      http.write_timeout = TIMEOUT_SECONDS
 
       request = Net::HTTP::Post.new(uri.request_uri, headers)
       request.body = { tags: @tags, paths: @paths }.to_json

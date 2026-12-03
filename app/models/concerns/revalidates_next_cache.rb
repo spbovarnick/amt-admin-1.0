@@ -16,7 +16,7 @@ module RevalidatesNextCache
       "Revalidation callback model=#{self.class.name} id=#{id} payload=#{payload.inspect}"
     )
 
-    NextRevalidation::Publisher.call(tags: payload[:tags], paths: payload[:paths])
+    NextRevalidationJob.perform_later(tags: payload[:tags], paths: payload[:paths])
   rescue => e
     Appsignal.report_error(e)
     Rails.logger.error(

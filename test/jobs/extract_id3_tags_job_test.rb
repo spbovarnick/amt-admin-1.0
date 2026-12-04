@@ -135,6 +135,20 @@ class ExtractId3TagsJobTest < ActiveSupport::TestCase
     assert_equal [true, 1.5, { "title" => "Song Title" }], metadata.values_at("analyzed", "duration", "id3")
   end
 
+  test "extract_id3_tags! tags only untagged audio and keeps going after a file it can't read" do
+    item = create_item([file(filename: "broken.mp3"), file(:tagged, filename: "tagged.mp3"), file(:pdf), file])
+    broken = item.content_files.find { |f| f.filename.to_s == "broken.mp3" }.blob
+    ActiveStorage::Blob.service.delete(broken.key)
+    reported = []
+
+    Appsignal.stub(:report_error, ->(e) { reported << e }) { item.reload.extract_id3_tags! }
+
+    tags = item.reload.content_files.to_h { |f| [f.filename.to_s, f.blob.metadata["id3"]] }
+    assert_equal({ "broken.mp3" => nil, "tagged.mp3" => { "title" => "Already" },
+                   "notes.pdf" => nil, "clip.mp3" => { "title" => "Song Title" } }, tags)
+    assert_equal [ActiveStorage::FileNotFoundError], reported.map(&:class)
+  end
+
   test "job reports a file it can't read to AppSignal and leaves it untagged" do
     item = create_item([file])
     mark_analyzed(item)

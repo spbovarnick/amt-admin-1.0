@@ -46,7 +46,7 @@ class RevalidatesNextCacheTest < ActiveSupport::TestCase
     end
   end
 
-  test "a save no longer waits on the HTTP request" do
+  test "a save queues the refresh instead of posting it" do
     with_env(REVALIDATION_ENV) do
       Net::HTTP.stub(:new, ->(*) { flunk "posted during the save" }) do
         Person.create!(name: "Someone")

@@ -19,26 +19,10 @@ class NextRevalidationJobTest < ActiveJob::TestCase
     end
   end
 
-  CONFIGURED = {
-    "TARGET_DB" => "production", "NEXT_PROD_URL" => "https://example.test", "REVALIDATE_SECRET" => "s"
-  }.freeze
-
-  setup { @reported = [] }
-
-  def with_env(vars)
-    previous = vars.keys.index_with { |k| ENV[k] }
-    vars.each { |k, v| ENV[k] = v }
-    yield
-  ensure
-    previous.each { |k, v| ENV[k] = v }
-  end
-
-  def run_job(http, env: CONFIGURED, tags: ["people"], paths: [])
+  def run_job(http, env: REVALIDATION_ENV, tags: ["people"], paths: [])
     with_env(env) do
       Net::HTTP.stub(:new, ->(*) { http }) do
-        Appsignal.stub(:report_error, ->(e) { @reported << e }) do
-          NextRevalidationJob.perform_now(tags: tags, paths: paths)
-        end
+        capturing_reports { NextRevalidationJob.perform_now(tags: tags, paths: paths) }
       end
     end
   end
@@ -60,7 +44,7 @@ class NextRevalidationJobTest < ActiveJob::TestCase
   test "a save followed by running the job posts that model's tags" do
     http = FakeHttp.new
 
-    with_env(CONFIGURED) do
+    with_env(REVALIDATION_ENV) do
       Net::HTTP.stub(:new, ->(*) { http }) do
         perform_enqueued_jobs { Person.create!(name: "Someone") }
       end
@@ -71,7 +55,7 @@ class NextRevalidationJobTest < ActiveJob::TestCase
 
   [
     ["revalidation is not configured", { "TARGET_DB" => nil, "REVALIDATE_SECRET" => nil }, ["people"]],
-    ["the payload is empty", CONFIGURED, []]
+    ["the payload is empty", REVALIDATION_ENV, []]
   ].each do |label, env, tags|
     test "makes no request when #{label}" do
       http = FakeHttp.new

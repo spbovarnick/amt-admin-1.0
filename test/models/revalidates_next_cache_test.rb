@@ -20,19 +20,6 @@ class RevalidatesNextCacheTest < ActiveSupport::TestCase
     def self.name = "UnregisteredModel"
   end
 
-  def with_env(vars)
-    previous = vars.keys.index_with { |k| ENV[k] }
-    vars.each { |k, v| ENV[k] = v }
-    yield
-  ensure
-    previous.each { |k, v| ENV[k] = v }
-  end
-
-  def capturing_reports(&block)
-    @reported = []
-    Appsignal.stub(:report_error, ->(e) { @reported << e }, &block)
-  end
-
   MODELS.each do |model, attrs, tags_for|
     test "#{model.name} enqueues the refresh on create, update and destroy" do
       record = model.create!(attrs)
@@ -60,7 +47,7 @@ class RevalidatesNextCacheTest < ActiveSupport::TestCase
   end
 
   test "a save no longer waits on the HTTP request" do
-    with_env("TARGET_DB" => "production", "NEXT_PROD_URL" => "https://example.test", "REVALIDATE_SECRET" => "s") do
+    with_env(REVALIDATION_ENV) do
       Net::HTTP.stub(:new, ->(*) { flunk "posted during the save" }) do
         Person.create!(name: "Someone")
       end

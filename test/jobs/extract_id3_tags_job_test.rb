@@ -97,16 +97,22 @@ class ExtractId3TagsJobTest < ActiveSupport::TestCase
     assert_equal true, metadata["analyzed"]
   end
 
-  test "job gives up waiting after the last attempt and tags the file anyway" do
-    item = create_item([file])
-    job = ExtractId3TagsJob.new(item.id)
-    job.executions = ExtractId3TagsJob::MAX_ATTEMPTS - 1
+  { "still being analyzed" => [false, [ExtractId3TagsJob::AnalysisNotFinished]],
+    "already analyzed" => [true, []] }.each do |label, (analyzed, expected_reports)|
+    test "on the last attempt, a file #{label} is tagged and AppSignal gets #{expected_reports.size} report(s)" do
+      item = create_item([file])
+      mark_analyzed(item) if analyzed
+      job = ExtractId3TagsJob.new(item.id)
+      job.executions = ExtractId3TagsJob::MAX_ATTEMPTS - 1
+      reported = []
 
-    clear_enqueued_jobs
-    job.perform_now
+      clear_enqueued_jobs
+      Appsignal.stub(:report_error, ->(e) { reported << e }) { job.perform_now }
 
-    assert_no_enqueued_jobs(only: ExtractId3TagsJob)
-    assert_equal({ "title" => "Song Title" }, blob_of(item).metadata["id3"])
+      assert_no_enqueued_jobs(only: ExtractId3TagsJob)
+      assert_equal({ "title" => "Song Title" }, blob_of(item).metadata["id3"])
+      assert_equal expected_reports, reported.map(&:class)
+    end
   end
 
   test "keys written by the analyzer while tags are being parsed survive the id3 write" do

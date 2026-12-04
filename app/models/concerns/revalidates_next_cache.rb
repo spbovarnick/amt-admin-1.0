@@ -8,7 +8,7 @@ module RevalidatesNextCache
   private
 
   def publish_next_revalidation
-    return if previous_changes.except("updated_at").blank?
+    return if !destroyed? && previous_changes.except("updated_at").blank?
 
     payload = NextRevalidation::Registry.for(self)
 
@@ -16,7 +16,7 @@ module RevalidatesNextCache
       "Revalidation callback model=#{self.class.name} id=#{id} payload=#{payload.inspect}"
     )
 
-    NextRevalidation::Publisher.call(tags: payload[:tags], paths: payload[:paths])
+    NextRevalidationJob.perform_later(tags: payload[:tags], paths: payload[:paths])
   rescue => e
     Appsignal.report_error(e)
     Rails.logger.error(

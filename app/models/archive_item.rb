@@ -85,6 +85,12 @@ class ArchiveItem < ApplicationRecord
         ordered_content_files.map { |file| file.blob.metadata["id3"] || {} }
     end
 
+    def untagged_audio_blobs
+        return [] unless content_files.attached?
+
+        content_files.map(&:blob).select { |blob| blob.audio? && !blob.metadata.key?("id3") }
+    end
+
     # reads ID3 tags off any attached audio file that hasn't been read yet, and caches the result on blob.metadata["id3"] (see #content_files_id3_tags). Public (rather than a private callback-only method) because the archive_items:backfill_id3_tags rake task calls it directly on items whose audio was attached before this feature existed.
     def extract_id3_tags!
         return unless content_files.attached?
@@ -110,12 +116,6 @@ class ArchiveItem < ApplicationRecord
     after_commit :set_uid!, on: [:create, :update]
     # reading tags can mean a full S3 download, so it runs on the worker instead of inside the save request
     after_commit :extract_id3_tags_later, on: [:create, :update]
-
-    def untagged_audio_blobs
-        return [] unless content_files.attached?
-
-        content_files.map(&:blob).select { |blob| blob.audio? && !blob.metadata.key?("id3") }
-    end
 
     # this method copies the taggable 'metadata' from on archive_item to the form for a new one
     def copy_tags_from(other_item)

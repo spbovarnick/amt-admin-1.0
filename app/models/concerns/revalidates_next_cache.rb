@@ -8,7 +8,7 @@ module RevalidatesNextCache
   private
 
   def publish_next_revalidation
-    return if previous_changes.except("updated_at").blank?
+    return if !destroyed? && previous_changes.except("updated_at").blank?
 
     payload = NextRevalidation::Registry.for(self)
 

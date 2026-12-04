@@ -42,9 +42,11 @@ class RevalidatesNextCacheTest < ActiveSupport::TestCase
       record.update!(attrs.merge(attrs.keys.first => "Renamed"))
       assert_enqueued_with(job: NextRevalidationJob, args: [{ tags: tags_for.call(record), paths: [] }])
 
+      # Reload first: a record's own changes from the update above would hide a broken delete.
       clear_enqueued_jobs
-      record.destroy!
-      assert_enqueued_with(job: NextRevalidationJob, args: [{ tags: tags_for.call(record), paths: [] }])
+      loaded = model.find(record.id)
+      loaded.destroy!
+      assert_enqueued_with(job: NextRevalidationJob, args: [{ tags: tags_for.call(loaded), paths: [] }])
     end
 
     test "#{model.name} enqueues nothing when only updated_at changed" do

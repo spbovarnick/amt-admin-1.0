@@ -80,7 +80,7 @@ class ArchiveItem < ApplicationRecord
         medium_photos.sort_by { |f| ids.index(f.id.to_s) || ids.length }
     end
 
-    # ID3 tags (title, artist, album, etc) for each attached audio file, in the same order as #ordered_content_files. Extracted once by #extract_id3_tags! below, whenever the item is saved in the CMS; this reads the cached result back off the blob, so it's cheap to call from the API on every request. A blank hash means the file isn't audio or has no tags.
+    # ID3 tags (title, artist, album, etc) for each attached audio file, in the same order as #ordered_content_files. Extracted once by #extract_id3_tags! below, in a background job shortly after the item is saved in the CMS; this reads the cached result back off the blob, so it's cheap to call from the API on every request. A blank hash means the file isn't audio or has no tags.
     def content_files_id3_tags
         ordered_content_files.map { |file| file.blob.metadata["id3"] || {} }
     end
@@ -95,7 +95,7 @@ class ArchiveItem < ApplicationRecord
         untagged_audio_blobs.any? { |blob| !blob.analyzed? }
     end
 
-    # reads ID3 tags off any attached audio file that hasn't been read yet, and caches the result on blob.metadata["id3"] (see #content_files_id3_tags). Public (rather than a private callback-only method) because the archive_items:backfill_id3_tags rake task calls it directly on items whose audio was attached before this feature existed.
+    # reads ID3 tags off any attached audio file that hasn't been read yet, and caches the result on blob.metadata["id3"] (see #content_files_id3_tags). Public because ExtractId3TagsJob calls it, both after a save and for the archive_items:backfill_id3_tags rake task.
     def extract_id3_tags!
         untagged_audio_blobs.each do |blob|
             write_id3_tag(blob, parse_id3_tag(blob))

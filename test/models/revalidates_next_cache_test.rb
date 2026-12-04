@@ -67,6 +67,7 @@ class RevalidatesNextCacheTest < ActiveSupport::TestCase
     end
 
     assert_enqueued_jobs 1, only: NextRevalidationJob
+    assert_enqueued_with(job: NextRevalidationJob, queue: "high")
   end
 
   test "a model not in the registry enqueues an empty refresh" do

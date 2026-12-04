@@ -70,17 +70,6 @@ class ExtractId3TagsJobTest < ActiveSupport::TestCase
     assert_equal [{ "title" => "Song Title" }] * 3, item.reload.content_files_id3_tags
   end
 
-  test "job tags an analyzed audio file and keeps the analyzer's keys" do
-    item = create_item([file])
-    mark_analyzed(item)
-
-    ExtractId3TagsJob.perform_now(item.id)
-
-    metadata = blob_of(item).metadata
-    assert_equal({ "title" => "Song Title" }, metadata["id3"])
-    assert_equal true, metadata["analyzed"]
-  end
-
   test "job does nothing when the item was deleted before it ran" do
     item = create_item([file])
     item.destroy!

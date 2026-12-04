@@ -91,6 +91,10 @@ class ArchiveItem < ApplicationRecord
         content_files_blobs.select { |blob| blob.audio? && !blob.metadata.key?("id3") }
     end
 
+    def awaiting_analysis?
+        untagged_audio_blobs.any? { |blob| !blob.analyzed? }
+    end
+
     # reads ID3 tags off any attached audio file that hasn't been read yet, and caches the result on blob.metadata["id3"] (see #content_files_id3_tags). Public (rather than a private callback-only method) because the archive_items:backfill_id3_tags rake task calls it directly on items whose audio was attached before this feature existed.
     def extract_id3_tags!
         untagged_audio_blobs.each do |blob|

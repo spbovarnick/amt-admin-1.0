@@ -11,7 +11,7 @@ class ExtractId3TagsJob < ApplicationJob
     item = ArchiveItem.find_by(id: archive_item_id)
     return unless item
 
-    if executions < MAX_ATTEMPTS && item.untagged_audio_blobs.any? { |blob| !blob.analyzed? }
+    if executions < MAX_ATTEMPTS && item.awaiting_analysis?
       retry_job(wait: ANALYSIS_WAIT)
     else
       item.extract_id3_tags!

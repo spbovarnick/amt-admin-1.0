@@ -1,9 +1,8 @@
 class ExtractId3TagsJob < ApplicationJob
   queue_as :default
 
-  # ActiveStorage::AnalyzeJob writes a metadata copy it loaded before downloading the file, so an "id3" key added
-  # mid-analysis gets wiped. Waiting until it's done avoids that; after the last attempt we assume it's never coming.
-  # Production analysis took 0.8 s on average and 6.3 s at most (AppSignal, Nov 24 to Dec 2, 2026), so 1 minute is ample.
+  # ActiveStorage::AnalyzeJob saves the metadata it read at the start, wiping tags written while it runs.
+  # Production analysis took 6.3 s at most (AppSignal, Nov 24 to Dec 2, 2026), so 5 retries 10 s apart is ample.
   ANALYSIS_WAIT = 10.seconds
   MAX_ATTEMPTS = 6
 
